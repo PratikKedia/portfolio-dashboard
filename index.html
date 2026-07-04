@@ -1,0 +1,138 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Portfolio Live Dashboard</title><style>
+:root{--bg:#0f1420;--card:#182234;--line:#26324a;--tx:#e6ecf5;--mut:#8fa1bd;--grn:#3ddc84;--red:#ff6b6b;--acc:#5b9dff;--amb:#ffcf6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,Segoe UI,Roboto,Arial}
+.wrap{max-width:1200px;margin:0 auto;padding:18px}
+h1{font-size:20px;margin:0 0 2px}.sub{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+button{background:var(--acc);color:#04122b;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+button.ghost{background:#22304a;color:var(--tx)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card .k{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.card .v{font-size:20px;font-weight:800;margin-top:3px}
+.grn{color:var(--grn)}.red{color:var(--red)}.amb{color:var(--amb)}.mut{color:var(--mut)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:#1d2942;color:var(--mut);font-size:11px;text-transform:uppercase;position:sticky;top:0;cursor:pointer}
+td.l,th.l{text-align:left}tr:hover td{background:#1c2740}
+.sec{margin:20px 0 8px;font-size:15px;font-weight:800;color:var(--acc)}
+.tier{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.tier h3{margin:0 0 6px;font-size:14px}.pill{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;font-weight:700;margin-left:6px}
+.banner{padding:9px 12px;border-radius:8px;margin:8px 0;font-size:13px;display:none}
+.warn{background:#3a2a12;border:1px solid #6b4d1f;color:var(--amb)}
+.foot{color:var(--mut);font-size:11px;margin-top:16px;line-height:1.6}
+.dot{height:8px;width:8px;border-radius:50%;display:inline-block;margin-right:5px;background:var(--mut)}
+</style></head><body><div class=wrap>
+<h1>Portfolio — Live Dashboard</h1>
+<div class=sub>3 accounts (2 Zerodha + Anand Rathi) · prices from Yahoo Finance (~15-min delayed) · no Kite login needed</div>
+<div class=bar>
+  <button onclick=refresh()>↻ Refresh now</button>
+  <button class=ghost onclick=toggleAuto() id=autobtn>Auto-refresh: ON</button>
+  <span class=mut id=status><span class=dot></span>loading…</span>
+</div>
+<div id=liveBanner class="banner warn"></div>
+<div class=cards id=cards></div>
+<div class=sec>Accounts</div><div class=cards id=accts></div>
+<div class=sec>Liquidity you could free (live)</div><div id=tiers></div>
+<div class=sec>Cumulative holdings — combined across accounts, by value</div>
+<div style="overflow:auto;max-height:55vh"><table><thead><tr><th class=l>#</th><th class=l>Stock</th><th>Accts</th><th>Qty</th><th>Avg</th><th>LTP</th><th>Day%</th><th>Value</th><th>P&L</th><th>P&L%</th><th>Wt%</th></tr></thead><tbody id=ctb></tbody></table></div>
+<div class=sec>Holdings — by account</div>
+<div style="overflow:auto;max-height:60vh"><table id=tbl><thead><tr>
+<th class=l data-k=inst>Stock</th><th class=l data-k=acct>Acct</th><th data-k=qty>Qty</th><th data-k=avg>Avg</th>
+<th data-k=price>LTP</th><th data-k=dch>Day%</th><th data-k=val>Value</th><th data-k=pnl>P&L</th><th data-k=pnlp>P&L%</th><th data-k=wt>Wt%</th>
+</tr></thead><tbody id=tb></tbody></table></div>
+<div class=foot id=foot></div>
+</div>
+<script>
+const HOLD=[{"acct": "A1", "src": "Z", "inst": "ADANIENSOL", "sym": "ADANIENSOL.NS", "qty": 50.0, "avg": 854.8, "inv": 42740.0, "last": 1507.4}, {"acct": "A1", "src": "Z", "inst": "ALOKINDS", "sym": "ALOKINDS.NS", "qty": 200.0, "avg": 23.5, "inv": 4700.0, "last": 13.29}, {"acct": "A1", "src": "Z", "inst": "COCHINSHIP", "sym": "COCHINSHIP.NS", "qty": 20.0, "avg": 2170.0, "inv": 43400.0, "last": 1458.0}, {"acct": "A1", "src": "Z", "inst": "IDBI", "sym": "IDBI.NS", "qty": 300.0, "avg": 83.08, "inv": 24925.0, "last": 82.98}, {"acct": "A1", "src": "Z", "inst": "IDEA", "sym": "IDEA.NS", "qty": 2000.0, "avg": 9.24, "inv": 18490.0, "last": 14.92}, {"acct": "A1", "src": "Z", "inst": "IOB", "sym": "IOB.NS", "qty": 300.0, "avg": 38.5, "inv": 11550.0, "last": 35.09}, {"acct": "A1", "src": "Z", "inst": "MID150BEES", "sym": "MID150BEES.NS", "qty": 254.0, "avg": 196.61, "inv": 49938.94, "last": 237.0}, {"acct": "A1", "src": "Z", "inst": "TCS", "sym": "TCS.NS", "qty": 6.0, "avg": 3849.0, "inv": 23094.0, "last": 2125.0}, {"acct": "A1", "src": "Z", "inst": "VGUARD", "sym": "VGUARD.NS", "qty": 61.0, "avg": 427.55, "inv": 26080.5, "last": 311.25}, {"acct": "A2", "src": "Z", "inst": "ADANIENT", "sym": "ADANIENT.NS", "qty": 50.0, "avg": 2220.0, "inv": 111000.0, "last": 3038.4}, {"acct": "A2", "src": "Z", "inst": "ARE&M", "sym": "ARE&M.NS", "qty": 400.0, "avg": 949.43, "inv": 379770.0, "last": 844.65}, {"acct": "A2", "src": "Z", "inst": "BANKINDIA", "sym": "BANKINDIA.NS", "qty": 900.0, "avg": 153.88, "inv": 138495.0, "last": 146.57}, {"acct": "A2", "src": "Z", "inst": "BEL", "sym": "BEL.NS", "qty": 400.0, "avg": 393.38, "inv": 157350.0, "last": 426.9}, {"acct": "A2", "src": "Z", "inst": "BEML", "sym": "BEML.NS", "qty": 40.0, "avg": 1760.0, "inv": 70400.0, "last": 1749.3}, {"acct": "A2", "src": "Z", "inst": "BHARATCOAL", "sym": "BHARATCOAL.NS", "qty": 1400.0, "avg": 41.09, "inv": 57530.0, "last": 42.37}, {"acct": "A2", "src": "Z", "inst": "COALINDIA", "sym": "COALINDIA.NS", "qty": 1.0, "avg": 426.0, "inv": 426.0, "last": 451.3}, {"acct": "A2", "src": "Z", "inst": "COCHINSHIP", "sym": "COCHINSHIP.NS", "qty": 60.0, "avg": 1708.67, "inv": 102520.0, "last": 1458.0}, {"acct": "A2", "src": "Z", "inst": "CONCORDBIO", "sym": "CONCORDBIO.NS", "qty": 40.0, "avg": 1377.2, "inv": 55088.0, "last": 1315.1}, {"acct": "A2", "src": "Z", "inst": "HAL", "sym": "HAL.NS", "qty": 300.0, "avg": 4517.85, "inv": 1355356.0, "last": 4408.1}, {"acct": "A2", "src": "Z", "inst": "HDFCBANK", "sym": "HDFCBANK.NS", "qty": 40.0, "avg": 781.2, "inv": 31248.0, "last": 779.8}, {"acct": "A2", "src": "Z", "inst": "IDBI", "sym": "IDBI.NS", "qty": 1000.0, "avg": 84.53, "inv": 84525.0, "last": 82.98}, {"acct": "A2", "src": "Z", "inst": "IDFCFIRSTB", "sym": "IDFCFIRSTB.NS", "qty": 1000.0, "avg": 82.5, "inv": 82500.0, "last": 78.68}, {"acct": "A2", "src": "Z", "inst": "IOB", "sym": "IOB.NS", "qty": 1500.0, "avg": 34.47, "inv": 51700.0, "last": 35.09}, {"acct": "A2", "src": "Z", "inst": "ITBEES", "sym": "ITBEES.NS", "qty": 10000.0, "avg": 32.86, "inv": 328600.0, "last": 30.41}, {"acct": "A2", "src": "Z", "inst": "ITC", "sym": "ITC.NS", "qty": 240.0, "avg": 393.04, "inv": 94330.5, "last": 292.5}, {"acct": "A2", "src": "Z", "inst": "JPPOWER", "sym": "JPPOWER.NS", "qty": 5000.0, "avg": 17.99, "inv": 89930.0, "last": 18.06}, {"acct": "A2", "src": "Z", "inst": "MAXHEALTH", "sym": "MAXHEALTH.NS", "qty": 100.0, "avg": 1031.75, "inv": 103175.0, "last": 1094.75}, {"acct": "A2", "src": "Z", "inst": "MAZDOCK", "sym": "MAZDOCK.NS", "qty": 100.0, "avg": 2722.82, "inv": 272282.0, "last": 2518.7}, {"acct": "A2", "src": "Z", "inst": "NIFTYBEES", "sym": "NIFTYBEES.NS", "qty": 1200.0, "avg": 280.96, "inv": 337150.0, "last": 272.95}, {"acct": "A2", "src": "Z", "inst": "PATANJALI", "sym": "PATANJALI.NS", "qty": 550.0, "avg": 484.73, "inv": 266600.0, "last": 421.7}, {"acct": "A2", "src": "Z", "inst": "PNB", "sym": "PNB.NS", "qty": 1000.0, "avg": 110.74, "inv": 110740.0, "last": 108.77}, {"acct": "A2", "src": "Z", "inst": "PRAJIND", "sym": "PRAJIND.NS", "qty": 500.0, "avg": 351.5, "inv": 175750.0, "last": 340.5}, {"acct": "A2", "src": "Z", "inst": "SOUTHBANK", "sym": "SOUTHBANK.NS", "qty": 1750.0, "avg": 41.15, "inv": 72012.5, "last": 48.46}, {"acct": "A2", "src": "Z", "inst": "UCOBANK", "sym": "UCOBANK.NS", "qty": 1000.0, "avg": 28.75, "inv": 28750.0, "last": 27.58}, {"acct": "A3", "src": "AR", "inst": "ARE&M", "sym": "ARE&M.NS", "qty": 150.0, "avg": 831.92, "inv": 124788.46, "last": 844.65}, {"acct": "A3", "src": "AR", "inst": "BAJAJHFL", "sym": "BAJAJHFL.NS", "qty": 20.0, "avg": 142.63, "inv": 2852.6, "last": 88.36}, {"acct": "A3", "src": "AR", "inst": "COCHINSHIP", "sym": "COCHINSHIP.NS", "qty": 180.0, "avg": 1757.31, "inv": 316315.7, "last": 1458.0}, {"acct": "A3", "src": "AR", "inst": "CONCORDBIO", "sym": "CONCORDBIO.NS", "qty": 80.0, "avg": 1588.12, "inv": 127049.39, "last": 1315.1}, {"acct": "A3", "src": "AR", "inst": "CPCL", "sym": "CHENNPETRO.NS", "qty": 40.0, "avg": 980.92, "inv": 39236.75, "last": 1097.8}, {"acct": "A3", "src": "AR", "inst": "GTLINFRA", "sym": "GTLINFRA.NS", "qty": 4500.0, "avg": 1.49, "inv": 6699.14, "last": 1.52}, {"acct": "A3", "src": "AR", "inst": "HAL", "sym": "HAL.NS", "qty": 60.0, "avg": 4569.61, "inv": 274176.81, "last": 4408.1}, {"acct": "A3", "src": "AR", "inst": "IOB", "sym": "IOB.NS", "qty": 1500.0, "avg": 37.75, "inv": 56619.65, "last": 35.09}, {"acct": "A3", "src": "AR", "inst": "ITC", "sym": "ITC.NS", "qty": 250.0, "avg": 366.39, "inv": 91598.65, "last": 292.5}, {"acct": "A3", "src": "AR", "inst": "MAZDOCK", "sym": "MAZDOCK.NS", "qty": 80.0, "avg": 2691.64, "inv": 215331.24, "last": 2518.7}, {"acct": "A3", "src": "AR", "inst": "PRAJIND", "sym": "PRAJIND.NS", "qty": 1499.0, "avg": 402.29, "inv": 603039.56, "last": 340.5}, {"acct": "A3", "src": "AR", "inst": "RENUKA", "sym": "RENUKA.NS", "qty": 400.0, "avg": 15.37, "inv": 6147.52, "last": 23.09}, {"acct": "A3", "src": "AR", "inst": "RESURGERE", "sym": "", "qty": 2200.0, "avg": 1.19, "inv": 2615.72, "last": 0.4}, {"acct": "A3", "src": "AR", "inst": "RIIL", "sym": "RIIL.NS", "qty": 41.0, "avg": 849.13, "inv": 34814.35, "last": 858.4}];
+const EXITS=["IDEA", "RIIL", "RENUKA", "ALOKINDS", "GTLINFRA", "RESURGERE", "JPPOWER", "BEML", "UCOBANK", "VGUARD", "BAJAJHFL"], TRIM1={"SOUTHBANK": 0.01, "IDFCFIRSTB": 0.01, "ADANIENSOL": 0.01}, HAL_STEP=0.18;
+const PROX=[u=>'https://corsproxy.io/?url='+encodeURIComponent(u), u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u), u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u), u=>u];
+const px={}, prev={};   // live price / prev close by instrument
+let auto=true, timer=null, live=false, ok=0, fail=0;
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const pc=n=>(n>=0?'grn':'red');
+async function q(sym){
+  const y='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=1d';
+  for(const p of PROX){try{const r=await fetch(p(y),{cache:'no-store'});if(!r.ok)continue;const j=await r.json();
+    const m=j.chart.result[0].meta;if(m&&m.regularMarketPrice)return{price:m.regularMarketPrice,prev:m.chartPreviousClose||m.previousClose};}catch(e){}}
+  return null;}
+async function refresh(){
+  document.getElementById('status').innerHTML='<span class=dot style="background:#ffcf6b"></span>fetching…';
+  const syms=[...new Set(HOLD.filter(h=>h.sym).map(h=>h.sym))];
+  ok=0;fail=0;
+  await Promise.all(syms.map(async s=>{const d=await q(s);const inst=HOLD.find(h=>h.sym===s).inst;
+    if(d){px[inst]=d.price;prev[inst]=d.prev;ok++;}else{fail++;}}));
+  live= ok>0;
+  render();
+}
+function priceOf(h){return px[h.inst]!=null?px[h.inst]:h.last;}   // live else last-saved
+function render(){
+  let tot=0,inv=0,totPrev=0, byAcct={};
+  HOLD.forEach(h=>{const p=priceOf(h);const val=h.qty*p;const pv=h.qty*(prev[h.inst]!=null?prev[h.inst]:h.last);
+    tot+=val;inv+=h.inv;totPrev+=pv;byAcct[h.acct]=byAcct[h.acct]||{v:0,i:0};byAcct[h.acct].v+=val;byAcct[h.acct].i+=h.inv;});
+  const pnl=tot-inv, dch=tot/totPrev-1;
+  // header cards
+  document.getElementById('cards').innerHTML=[
+   ['Current value',inr(tot),''],
+   ['Invested',inr(inv),'mut'],
+   ['Unrealised P&L',(pnl>=0?'+':'')+inr(pnl),pc(pnl)],
+   ['Return %',(pnl/inv*100).toFixed(2)+'%',pc(pnl)],
+   ["Today",(dch>=0?'+':'')+(dch*100).toFixed(2)+'%',pc(dch)]
+  ].map(c=>`<div class=card><div class=k>${c[0]}</div><div class="v ${c[2]}">${c[1]}</div></div>`).join('');
+  // accounts
+  document.getElementById('accts').innerHTML=Object.entries(byAcct).sort((a,b)=>b[1].v-a[1].v).map(([a,o])=>{
+    const pl=o.v-o.i;return `<div class=card><div class=k>${a} · ${(o.v/tot*100).toFixed(1)}%</div>
+    <div class="v">${inr(o.v)}</div><div class="${pc(pl)}">${(pl>=0?'+':'')+inr(pl)} (${(pl/o.i*100).toFixed(1)}%)</div></div>`;}).join('');
+  // holdings table
+  const agg={};HOLD.forEach(h=>{const p=priceOf(h);agg[h.inst]=agg[h.inst]||{v:0};agg[h.inst].v+=h.qty*p;});
+  const tb=document.getElementById('tb');tb.innerHTML=HOLD.slice().map(h=>{
+    const p=priceOf(h);const val=h.qty*p;const pl=val-h.inv;const pp=prev[h.inst]!=null?prev[h.inst]:h.last;const d=p/pp-1;
+    const isLive=px[h.inst]!=null;
+    return `<tr><td class=l><b>${h.inst}</b>${h.src==='AR'?' <span class=mut style=font-size:10px>·est</span>':''}</td>
+    <td class=l>${h.acct}</td><td>${h.qty.toLocaleString('en-IN')}</td><td>${h.avg.toFixed(2)}</td>
+    <td>${p.toFixed(2)}${isLive?'':'<span class=mut style=font-size:10px> s</span>'}</td>
+    <td class=${pc(d)}>${(d*100).toFixed(1)}%</td><td>${inr(val)}</td>
+    <td class=${pc(pl)}>${(pl>=0?'+':'')+inr(pl)}</td><td class=${pc(pl)}>${(pl/h.inv*100).toFixed(0)}%</td>
+    <td>${(val/tot*100).toFixed(1)}%</td></tr>`;}).join('');
+  // cumulative holdings (combined across accounts), by value
+  const cum={};
+  HOLD.forEach(h=>{const o=cum[h.inst]||(cum[h.inst]={qty:0,inv:0,accts:new Set(),last:h.last,pp:(prev[h.inst]!=null?prev[h.inst]:h.last)});o.qty+=h.qty;o.inv+=h.inv;o.accts.add(h.acct);});
+  const cumArr=Object.entries(cum).map(([inst,o])=>{const p=(px[inst]!=null?px[inst]:o.last);return{inst,qty:o.qty,inv:o.inv,accts:o.accts.size,last:o.last,pp:o.pp,p,val:o.qty*p,pnl:o.qty*p-o.inv};}).sort((a,b)=>b.val-a.val);
+  document.getElementById("ctb").innerHTML=cumArr.map((o,i)=>{const d=o.p/o.pp-1;const isLive=px[o.inst]!=null;
+   return `<tr><td class=l>${i+1}</td><td class=l><b>${o.inst}</b>${o.accts>1?` <span class=mut style=font-size:10px>·${o.accts} accts</span>`:""}</td>`+
+   `<td>${o.accts}</td><td>${o.qty.toLocaleString("en-IN")}</td><td>${(o.inv/o.qty).toFixed(2)}</td>`+
+   `<td>${o.p.toFixed(2)}${isLive?"":"<span class=mut style=font-size:10px> s</span>"}</td>`+
+   `<td class=${pc(d)}>${(d*100).toFixed(1)}%</td><td>${inr(o.val)}</td>`+
+   `<td class=${pc(o.pnl)}>${(o.pnl>=0?"+":"")+inr(o.pnl)}</td><td class=${pc(o.pnl)}>${(o.pnl/o.inv*100).toFixed(0)}%</td>`+
+   `<td>${(o.val/tot*100).toFixed(1)}%</td></tr>`;}).join("");
+  // sell tiers (live)
+  const V=inst=>agg[inst]?agg[inst].v:0;
+  let A=EXITS.reduce((s,i)=>s+V(i),0);
+  let Arows=EXITS.filter(i=>V(i)>0).map(i=>`${i} ${inr(V(i))}`).join(' · ');
+  let B=0,Brows=[];Object.entries(TRIM1).forEach(([i,w])=>{const red=Math.max(0,V(i)-w*tot);B+=red;Brows.push(`${i} ~${inr(red)}`);});
+  let Chal=Math.max(0,V('HAL')-HAL_STEP*tot);
+  const thinP=V('GTLINFRA')+V('RESURGERE')+V('ALOKINDS');
+  document.getElementById('tiers').innerHTML=`
+   <div class=tier><h3>Tier A — sell in full (exit bucket)<span class="pill" style=background:#1e3a29;color:#3ddc84>${inr(A)}</span></h3>
+     <div class=mut style=font-size:12px>${Arows}</div>
+     <div class=mut style=font-size:11px;margin-top:4px>~${inr(thinP)} of that is thin/illiquid pennies (may fill slowly; Resurgere unsellable on NSE)</div></div>
+   <div class=tier><h3>Tier B — trim overbought into strength (→~1%)<span class="pill" style=background:#3a3312;color:#ffcf6b>${inr(B)}</span></h3>
+     <div class=mut style=font-size:12px>${Brows.join(' · ')}</div></div>
+   <div class=tier><h3>Tier C — HAL first tranche (→~18%; target 9%)<span class="pill" style=background:#2a2f45;color:#5b9dff>${inr(Chal)}</span></h3>
+     <div class=mut style=font-size:12px>HAL is ${(V('HAL')/tot*100).toFixed(1)}% of the book · ${inr(V('HAL'))}</div></div>
+   <div class=card><div class=k>Freed liquidity</div><div class=v>Tier A only ≈ ${inr(A)} &nbsp;·&nbsp; A+B ≈ ${inr(A+B)} &nbsp;·&nbsp; A+B+C ≈ ${inr(A+B+Chal)}</div></div>`;
+  // status + banner
+  const now=new Date().toLocaleString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('status').innerHTML=`<span class=dot style="background:${live?'#3ddc84':'#ff6b6b'}"></span>`+
+    (live?`live · ${ok}/${ok+fail} quotes · updated ${now}`:`offline · showing last saved prices`);
+  const bn=document.getElementById('liveBanner');
+  if(!live){bn.style.display='block';bn.textContent='⚠ Could not reach the live price feed (CORS proxy may be down or you are offline). Showing last saved prices (Fri 19-Jun). Try Refresh, or open this file again during market hours.';}
+  else if(fail>0){bn.style.display='block';bn.textContent=`Note: ${fail} symbol(s) could not be fetched live (shown with 's' = last saved). All others are live.`;}
+  else bn.style.display='none';
+  document.getElementById('foot').innerHTML=`Prices via Yahoo Finance (SYMBOL.NS), ~15-min delayed, through a free CORS proxy — no Kite login required. Anand Rathi rows use estimated share counts (·est). "s" next to a price = last saved (live fetch failed for that name).<br>Illustrative only — not investment advice; confirm with a SEBI-registered adviser. Sell tiers recompute live from current prices.`;
+}
+function toggleAuto(){auto=!auto;document.getElementById('autobtn').textContent='Auto-refresh: '+(auto?'ON':'OFF');if(auto)start();else clearInterval(timer);}
+function start(){clearInterval(timer);timer=setInterval(refresh,60000);}
+render();refresh();start();
+</script></body></html>
